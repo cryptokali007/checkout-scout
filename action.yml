@@ -30,9 +30,10 @@ runs:
         SCOUT_LIMIT: ${{ inputs.max-path }}
       run: |
         set -euo pipefail
-        args=()
+        # Bash 3.2 on macOS treats an empty array as unset under nounset.
+        args=(-I "$SCOUT_HOME/checkout_scout.py")
         if [[ -n "$SCOUT_REF" ]]; then args+=("--ref=$SCOUT_REF"); fi
         if [[ -n "$SCOUT_BASE" ]]; then args+=("--base=$SCOUT_BASE"); fi
         if [[ -n "$SCOUT_ZIP" ]]; then args+=("--zip=$SCOUT_ZIP"); fi
         if [[ -n "$SCOUT_LIMIT" ]]; then args+=("--max-path=$SCOUT_LIMIT"); fi
-        python -I "$SCOUT_HOME/checkout_scout.py" "${args[@]}"
+        python "${args[@]}"
