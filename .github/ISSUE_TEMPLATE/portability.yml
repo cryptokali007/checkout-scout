@@ -1,0 +1,42 @@
+name: Filename compatibility report
+description: Report a missed collision, false positive or unexpected input error.
+title: "[Portability] "
+body:
+  - type: markdown
+    attributes:
+      value: Use invented filenames. Keep private paths, credentials and archive contents out of this public issue.
+  - type: input
+    id: environment
+    attributes:
+      label: Checkout Scout version, operating system and filesystem
+      placeholder: 1.0.0, Windows 11, NTFS
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Input
+      options:
+        - Git commit or tree
+        - Staged snapshot
+        - ZIP
+        - NUL-delimited paths
+        - GitHub Action
+        - Windows launcher
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Smallest example and command
+      description: Include both spellings when two paths collide.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Expected result and actual output
+      description: Include the exit code and any relevant case-sensitivity settings.
+    validations:
+      required: true
