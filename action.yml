@@ -1,0 +1,38 @@
+name: Checkout Scout
+description: Detect cross-platform filename conflicts in a Git snapshot or release ZIP
+author: WiseDegen
+branding:
+  icon: folder
+  color: blue
+inputs:
+  base:
+    description: Optional local baseline revision. Fetch its history first.
+    required: false
+  ref:
+    description: Local revision to inspect, defaults to HEAD
+    required: false
+  archive:
+    description: Path to a ZIP instead of a Git revision
+    required: false
+  max-path:
+    description: Optional limit for relative paths in UTF-16 code units
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Check names
+      shell: bash
+      env:
+        SCOUT_HOME: ${{ github.action_path }}
+        SCOUT_REF: ${{ inputs.ref }}
+        SCOUT_BASE: ${{ inputs.base }}
+        SCOUT_ZIP: ${{ inputs.archive }}
+        SCOUT_LIMIT: ${{ inputs.max-path }}
+      run: |
+        set -euo pipefail
+        args=()
+        if [[ -n "$SCOUT_REF" ]]; then args+=("--ref=$SCOUT_REF"); fi
+        if [[ -n "$SCOUT_BASE" ]]; then args+=("--base=$SCOUT_BASE"); fi
+        if [[ -n "$SCOUT_ZIP" ]]; then args+=("--zip=$SCOUT_ZIP"); fi
+        if [[ -n "$SCOUT_LIMIT" ]]; then args+=("--max-path=$SCOUT_LIMIT"); fi
+        python -I "$SCOUT_HOME/checkout_scout.py" "${args[@]}"
