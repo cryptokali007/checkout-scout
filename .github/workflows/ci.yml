@@ -1,0 +1,94 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.10"}
+          - {os: ubuntu-latest, python: "3.14"}
+          - {os: macos-latest, python: "3.13"}
+          - {os: windows-latest, python: "3.13"}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Policy, CLI and real Git tests
+        run: python -m unittest discover -s tests -v
+      - name: Run the local action on this commit
+        uses: ./
+      - name: Test Windows launcher
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: call Check.cmd "%GITHUB_WORKSPACE%"
+      - name: Create a release-shaped archive
+        run: git archive --format=zip --prefix=checkout-scout/ -o sample.zip HEAD
+      - name: Check archive with the local action
+        uses: ./
+        with:
+          archive: sample.zip
+          max-path: "210"
+
+  samples:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check pinned public GitHub trees
+        run: python3 -I scripts/check_samples.py --github
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [test, samples]
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish once per version and verify the public assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(python3 -I checkout_scout.py --version | awk '{print $NF}')"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
+          zip="checkout-scout-$tag.zip"
+          git archive --format=zip --prefix="checkout-scout-$tag/" --output="$zip" HEAD
+          python3 -I checkout_scout.py --zip "$zip"
+          sha256sum checkout_scout.py "$zip" > SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Checkout Scout $version" \
+            --generate-notes --notes "Download **checkout_scout.py** for the standalone CLI or **$zip** for the Windows launcher, source, tests and examples. Requires Python 3.10+. Run \`python checkout_scout.py --demo\` to see two intentional findings (exit 1)." \
+            checkout_scout.py "$zip" SHA256SUMS.txt
+          mkdir verify
+          cd verify
+          for file in checkout_scout.py "$zip" SHA256SUMS.txt; do
+            curl --disable --fail --silent --show-error --location --retry 4 --retry-all-errors \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" -o "$file"
+          done
+          sha256sum --check SHA256SUMS.txt
+          cmp ../SHA256SUMS.txt SHA256SUMS.txt
+          unzip -tq "$zip"
