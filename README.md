@@ -40,6 +40,30 @@ The default reads **HEAD**. Untracked files and unstaged changes stay out of the
 
 A baseline compares **two complete snapshots**. An old `README.md` colliding with a new `readme.md` is a new finding even when only one path changed. An existing collision group can shrink without failing the check. New members still fail it.
 
+## Read a report before fixing a release
+
+The built-in demo generates a machine-readable report.
+
+```bash
+python checkout_scout.py --demo --json
+```
+
+The demo exits with status `1` because it intentionally finds problems. The
+report has schema version `1`, four entries and two findings. The `alias`
+finding identifies `Art` and `art` as competing spellings. The `device` finding
+identifies `audio/AUX.wav` as a Windows device name. Choose one directory
+spelling and rename the file before making the release.
+
+In an existing repository, compare the staged tree with the last commit.
+
+```bash
+python checkout_scout.py --staged --base HEAD --json
+```
+
+This keeps unchanged paths in the comparison so a newly added name can be
+checked against an existing one. Use the exit code to distinguish a finding
+from an input error, then read each finding's `paths` and `hint` fields.
+
 ## Use in GitHub Actions
 
 Run on Linux so an incompatible filename can reach the checker. This job compares the proposed merge tree with the target branch. Remove `base` to report every finding.
@@ -100,6 +124,6 @@ python -m unittest discover -s tests -v
 python -I scripts/check_samples.py --github
 ```
 
-[WiseDegen (@cryptokali007)](https://github.com/cryptokali007) is the primary maintainer. [Contributing](CONTRIBUTING.md) covers reproductions, review and releases. [MIT license](LICENSE).
+Created and maintained by [WiseDegen (@cryptokali007)](https://github.com/cryptokali007). [Contributing](CONTRIBUTING.md) covers reproductions, review and releases. [MIT license](LICENSE).
 
 Reference material includes [Win32 naming conventions](https://learn.microsoft.com/windows/win32/fileio/naming-a-file), [git ls-tree](https://git-scm.com/docs/git-ls-tree) and [git ls-files](https://git-scm.com/docs/git-ls-files).
